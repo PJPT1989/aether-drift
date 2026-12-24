@@ -72,6 +72,12 @@ Sister project: `PJPT1989/ashen-depths` (same tooling). The web build is publish
   res + 4x MSAA + shadows + glow, MEDIUM up to 1080 lines + 2x MSAA + glow, LOW up to 720 lines, no
   MSAA or glow, fewer props and particles.
 
+## three.js trial (`three/`)
+- A trial of track 1 in three.js with Blender-made assets, separate from the Godot game (Godot
+  ignores the folder). `three/README.md` has the build, the tests and how it is put together. The
+  driving is a port of `scripts/car.gd` and `scripts/track.gd`: when their numbers or the first
+  layout change, change `three/src/car.js`, `track.js` and rerun `three/tools/gen_textures.py`.
+
 ## Code conventions
 - GDScript with tabs, static types where the surrounding code has them, `##` doc comment at the top
   of each script. Data in `const` dictionaries near the top of the script that owns it.
