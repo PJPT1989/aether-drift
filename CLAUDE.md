@@ -4,8 +4,8 @@
 Compatibility renderer). It is Petr's project; he describes features in plain language and expects
 them built, tested and shown with screenshots. `README.md` is the player-facing guide and must stay
 accurate when gameplay changes. `docs/HISTORY.md` has every request Petr made and what was built.
-Sister project: `PJPT1989/ashen-depths` (same tooling). The web build is published on Petr's shop
-(`PJPT1989/tomano-collection-shop`, `hry-aether-drift.html`, imported with its `tools/game_import.py`).
+Sister project: `PJPT1989/ashen-depths` (same tooling). Petr's shop (`PJPT1989/tomano-collection-shop`,
+`hry-aether-drift.html`) runs the three.js version in `three/` (see below), not this Godot one.
 
 ## Running and testing (cloud or Linux)
 - `tools/setup_godot.sh` installs Godot 4.3 as `~/.local/bin/godot` and imports the project (the
@@ -74,7 +74,8 @@ Sister project: `PJPT1989/ashen-depths` (same tooling). The web build is publish
 
 ## three.js version (`three/`)
 - The whole game in three.js with Blender-made assets, separate from the Godot game (Godot ignores the
-  folder), on trial at the shop's unlinked `hry-aether-drift-3d.html` until Petr approves the swap.
+  folder). Since 2026-12-25 it is the live game on the shop's `hry-aether-drift.html`: to update it,
+  run `npm run build` in `three/` and copy `three/dist` over the shop's `games/aether-drift-3d/`.
   `three/README.md` has the build, the tests and how it is put together. Layouts, driving, AI, events
   and rules are ports of `tracks.gd`, `car.gd`, `hazards.gd` and `race.gd`: when their numbers change,
   change `three/src/car.js`, `hazards.js`, `race.js` too and rerun `three/tools/gen_textures.py`.

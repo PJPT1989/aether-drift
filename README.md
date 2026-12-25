@@ -109,7 +109,7 @@ once if the first seconds of a race run under 24 fps and nobody chose a level.
 ## The three.js version
 `three/` holds the whole game rebuilt in three.js with cars, city and countryside made in Blender and
 recorded sounds: the same tracks, teams, driving, Grand Prix, world events and multiplayer, with much
-richer graphics. It is on trial; the Godot game here is still the one in the shop.
+richer graphics. Since 2026-12-25 it is the version in the shop; the Godot game here is the older one.
 `three/README.md` says how to build and test it.
 
 ## Files

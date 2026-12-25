@@ -199,3 +199,6 @@ Engines, tyres, places and events play recordings from Petr's sample folder. The
 until Petr approves the swap. Checked: a full race on every track, a whole Grand Prix and an online race
 of two players in headless Chromium, without errors or shaders built mid-race. Not measured: the frame
 rate on a real graphics card.
+
+Petr approved the swap the same day ("Replace the live game"): the shop's Aether Drift page now starts the
+three.js version. The Godot build stays in the shop repository, unused.
