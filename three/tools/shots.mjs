@@ -1,7 +1,7 @@
 // Screenshots from headless Chromium: node tools/shots.mjs <out dir> [shot ...]. The draw loop is
 // stopped; the race is stepped by hand and only the pictures asked for are rendered. A shot is
 // "track:metres[:key=value...]": secs of racing before it, team, free=across,up,back camera,
-// event=kind (with t = seconds into it), menu. Q = quality, SIZE = 1280x720, NOHUD=1.
+// event=kind (t = seconds into it, look=metres to view it from), menu. Q = quality, SIZE = 1280x720, NOHUD=1.
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ for (const spec of process.argv.slice(3)) {
   let p = pages[key];
   if (!p) {
     p = pages[key] = await b.newPage({ viewport: { width: W, height: H } });
-    p.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|swiftshader|ReadPixels/i.test(m.text()))) console.log(`[${spec}]`, m.text().slice(0, 1800)); });
+    p.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|swiftshader|ReadPixels|parallel_shader|useProgram/i.test(m.text()))) console.log(`[${spec}]`, m.text().slice(0, 1800)); });
     p.on('pageerror', (e) => console.log(`[${spec}] PAGE ERROR`, e.stack));
     await p.goto(`${url}?manual&auto&track=${tr}&q=${process.env.Q || 1}&team=${team}`);
     await p.waitForFunction(() => window.game?.booted || /could not/.test(document.getElementById('note').textContent), null, { timeout: 110000 });
@@ -32,7 +32,7 @@ for (const spec of process.argv.slice(3)) {
   const info = await p.evaluate(async ([at, o, team]) => {
     const g = window.game, t = g.world.track, ms = performance.now();
     g.free = null; g.team = team; g.demo = false; g.ui.hide(); g.mode = 'quick'; g.laps = 3;
-    if (o.menu) { g.newRace({ demo: true }); g.ui[o.menu](o.menu === 'tracks' ? 2 : team); } else {
+    if (o.menu) { g.newRace({ demo: true }); g.hud.clear(); g.ui[o.menu](o.menu === 'tracks' ? 2 : team); } else {
       g.newRace(); g.hint = 0;
       const r = g.race, secs = Number(o.secs ?? 1.5);
       r.hazards.next = 999;
@@ -44,6 +44,7 @@ for (const spec of process.argv.slice(3)) {
       }
       g.snapCamera(); g.msgT = at === 'start' ? 1 : g.msgT;
       if (o.free) { const f = o.free.split(',').map(Number), i = g.player.idx, a = t.at(i + (f[2] || 0) / 2, f[0], f[1]), c = t.at(i + (f[3] ?? 30) / 2, f[4] ?? 0, f[5] ?? 3); g.free = [[a.x, a.y, a.z], [c.x, c.y, c.z], f[6] || 62]; }
+      if (o.look) { const e = r.hazards.events[0], a = t.at(e.idx - Number(o.look) / 2, 2, 3), c = t.at(e.idx + 10, 0, 2); g.free = [[a.x, a.y, a.z], [c.x, c.y, c.z], 60]; }
       g.camera.fov = 74;
     }
     for (let i = 0; i < 2; i++) { g.frame = 5; g.draw(1 / 60, 1); }

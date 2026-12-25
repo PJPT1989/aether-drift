@@ -47,7 +47,7 @@ function patch(m, th, land, key, edit) {
           wq = instanceMatrix * wq;
         #endif
         vWp = (modelMatrix * wq).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; uniform float uTime, uHaze;\n${HEAD}`).replace('#include <fog_fragment>', haze(th));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `varying vec3 vWp; uniform float uTime, uHaze;\n${HEAD}\n#include <common>`).replace('#include <fog_fragment>', haze(th));
     edit(s);
   };
   m.customProgramCacheKey = () => key + th.key;

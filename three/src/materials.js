@@ -93,7 +93,7 @@ const SIMPLE = { facade_a: 1, facade_b: 1, shop: 1, paint: 1, leaf: 1 };
  * keep their own material, everything else is folded into the shared one through vertex colours.
  * `tint` overrides colours by material name (a team's trim and glow). `node` may be a list, such
  * as a tree and its foliage. A material called "<name>_d<k>" marks its vertices, in `uv`, for
- * land tile k (see wilds-materials.js).
+ * land tile k (see daylight.js).
  */
 export function fold(node, tint = {}) {
   const parts = {}, nodes = [node].flat();

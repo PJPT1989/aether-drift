@@ -7,9 +7,9 @@ import { SPACING } from './track.js';
 const ROWS = 80, COLS = 12;
 const RIBBON = {      // the shader body: `q` = 0..1 along and across, `p` = metres, `k` = fade
   pipe_burst: `float n = fbm(p * .35 + vec2(0., t * .8)), m = smoothstep(.34, .56, n + edge * .25 - .12); vec3 c = mix(vec3(.02, .35, .50), vec3(.5, 1.5, 1.9), smoothstep(.5, .75, n)); col = c * (.9 + .5 * sin(t * 5. + n * 20.)); a = m * edge * .85;`,
-  river_surge: `float n = fbm(p * .22 + vec2(t * .5, t * 1.3)), f = smoothstep(.52, .70, fbm(p * .7 + vec2(-t, t * 2.)) + (1. - edge) * .2); col = mix(vec3(.05, .20, .20), vec3(.34, .52, .58), n) + f * vec3(.75, .8, .8); a = smoothstep(0., .25, edge) * .82;`,
-  scarabs: `float n = vn(p * 3. + t * 2.) * vn(p * 5. - t * 3.); col = mix(vec3(.01, .02, .02), vec3(.03, .30, .26), smoothstep(.2, .6, n)); a = smoothstep(.1, .5, edge + (vn(p * 2.) - .5) * .5) * .72;`,
-  sand_drift: `float n = fbm(p * .5), r = .5 + .5 * sin(p.y * 5. + n * 9.); col = vec3(.80, .53, .28) * (.62 + .35 * n + .16 * r) * lit; a = smoothstep(.02, .22, edge + (n - .5) * .3);`,
+  river_surge: `float n = fbm(p * .22 + vec2(t * .5, t * 1.3)), f = smoothstep(.52, .70, fbm(p * .7 + vec2(-t, t * 2.)) + (1. - edge) * .2); col = mix(vec3(.03, .10, .10), vec3(.13, .25, .28), n) + f * vec3(.38, .42, .42); a = smoothstep(0., .25, edge) * mix(.72, .92, f);`,
+  scarabs: `float n = vn(p * 3. + t * 2.) * vn(p * 5. - t * 3.); col = mix(vec3(.01, .02, .02), vec3(.006, .055, .05), smoothstep(.2, .6, n)); a = smoothstep(.1, .5, edge + (vn(p * 2.) - .5) * .5) * .72;`,
+  sand_drift: `float n = fbm(p * .5), r = .5 + .5 * sin(p.y * 5. + n * 9.); col = vec3(.46, .28, .135) * (.62 + .35 * n + .16 * r) * lit; a = smoothstep(.02, .22, edge + (n - .5) * .3);`,
 };
 
 /** A patch of something lying along the road, its rows laid out when an event starts. */
@@ -89,7 +89,7 @@ export class Events3D {
       const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: u, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
         vertexShader: 'varying vec2 vQ; void main(){ vQ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: 'varying vec2 vQ; uniform float uK, uTime; uniform vec3 uC; void main(){ float r = length(vQ), ring = smoothstep(.06, .0, abs(r - .93)) + smoothstep(.05, .0, abs(r - fract(uTime * (.8 + uK * 1.6)))) * .7; float f = smoothstep(1., .2, r) * uK * .8; gl_FragColor = vec4(uC * (ring * (.6 + uK) + f) * (.7 + .3 * sin(uTime * (8. + uK * 22.))) * 1.6 * step(r, 1.) * min(1., uK * 8.), 1.); }',
+        fragmentShader: 'varying vec2 vQ; uniform float uK, uTime; uniform vec3 uC; void main(){ float r = length(vQ), ring = smoothstep(.06, .0, abs(r - .93)) + smoothstep(.05, .0, abs(r - fract(uTime * (.8 + uK * 1.6)))) * .7; float f = smoothstep(1., .2, r) * uK * .8; gl_FragColor = vec4(uC * (ring * (.6 + uK) + f) * (.7 + .3 * sin(uTime * (8. + uK * 22.))) * 2.6 * step(r, 1.) * min(1., uK * 8.), 1.); }',
       }));
       const jet = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 0.8, 1, 20, 1, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: uniforms.uTime, uK: { value: 0 }, uC: u.uC },

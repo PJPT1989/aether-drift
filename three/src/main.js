@@ -114,7 +114,7 @@ class Game {
     this.world = new (th.night ? World : WildWorld)(this.scene, this.assets, i, sky);
     this.events3d = new Events3D(this.world, this.fx);
     this.post.exp = th.exp; this.post.day = !th.night;
-    this.hud.setTrack(this.world.track);
+    this.hud.setTrack(this.world.track); this.hud.day = !th.night;
     this.resize();
   }
 
@@ -170,7 +170,9 @@ class Game {
 
   toMenu(then) { this.newRace({ demo: true }); this.hud.clear(); then(); }
 
-  lobby() { if (this.busy) return; this.mode = 'net'; const p = this.net.players[this.net.id]; if (p && p.team !== this.team) { this.team = p.team; this.newRace({ demo: true }); } this.ui.lobby(this.net); }
+  lobby() { if (this.busy) return; this.mode = 'net'; const p = this.net.players[this.net.id]; if (p && p.team !== this.team) { this.team = p.team; this.newRace({ demo: true }); } this.ui.lobby(this.net);
+    if (testArgs.start && this.net.isHost && Object.keys(this.net.players).length >= Number(testArgs.start)) { this.net.laps = Number(testArgs.laps ?? 1); this.net.track = Number(testArgs.track ?? 0); testArgs.start = 0; setTimeout(() => this.net.startRace(), 200); }
+  }
 
   /** Everything the race wants shown or heard. */
   hear(n, d) {
@@ -184,7 +186,7 @@ class Game {
       this.sound('orb');
       for (let i = 0; i < 16; i++) this.fx.add(d.pos.x, d.pos.y + 1, d.pos.z, d.vel.x + (Math.random() - 0.5) * 9, Math.random() * 5, d.vel.z + (Math.random() - 0.5) * 9, 0.5, 0.09, 0, [0.2, 0.9, 1.2], true, 6);
     } else if (n === 'mini') this.sound('mini');
-    else if (n === 'land') { this.sound('land'); shake(0.3); } else if (n === 'lap' && !p.finished) { const last = p.laps === this.race.laps - 1; say(last ? 'FINAL LAP' : `LAP ${p.laps + 1}`, 2); this.sound(last ? 'finalLap' : 'lap'); } else if (n === 'hit') { this.sound('hit', d); shake(Math.min(0.7, d / 22)); } else if (n === 'spun') { say('SPIN OUT', 1.2); this.sound('spun'); shake(0.5); } else if (n === 'bump') { this.sound('bump'); shake(0.6); } else if (n === 'finish') { say(`FINISH  ${nth(d)}`, 4); this.sound('finish', d); } else if (n === 'begin' || n === 'end') this.sound(n, { kind: d.kind });
+    else if (n === 'land') { this.sound('land'); shake(0.3); } else if (n === 'lap' && !p.finished) { const last = p.laps === this.race.laps - 1; say(last ? 'FINAL LAP' : `LAP ${p.laps + 1}`, 2); this.sound(last ? 'finalLap' : 'lap'); } else if (n === 'hit') { this.sound('hit', d); shake(Math.min(0.7, d / 22)); } else if (n === 'spun') { say('SPIN OUT', 1.2); this.sound('spun'); shake(0.5); } else if (n === 'bump') { this.sound('bump'); shake(0.6); } else if (n === 'finish') { say(`FINISH  ${nth(d)}`, 4); this.sound('finish', d); } else if (n === 'begin' || n === 'end') this.sound(n, d);      // the event itself: kind, s0, len
     else if (n === 'blast') { const q = near(d.pos); this.sound('blast', { kind: d.e.kind, ...q }); if (q.dist < 60) shake(0.5 * (1 - q.dist / 60)); } else if (n === 'thud') { const q = near(d); this.sound('thud', q); if (q.dist < 40) shake(0.3); } else if (n === 'bolt') { const q = near(d.pos); this.sound('bolt', q); if (q.dist < 80) { this.flash = 1; shake(0.4); } } else if (n === 'results') this.over(d);
   }
 
@@ -420,7 +422,7 @@ class Game {
     }
     const u = this.post.final.uniforms;
     this.flash = Math.max(0, (this.flash || 0) - dt * 4);
-    u.uSpeed.value = this.demo || this.free ? 0 : Math.max(0, Math.min(1.2, (c.speed - 25) / 50)) * (c.boosting ? 1.5 : 1);
+    u.uSpeed.value = this.demo || this.free ? 0 : Math.max(0, Math.min(1.2, (c.speed - 25) / 50)) * (c.boosting ? 1.5 : 1) * (this.post.day ? 0.6 : 1);
     u.uBoost.value = lerp(u.uBoost.value, c.boosting && !this.demo ? 1 : 0, 0.1);
     u.uTime.value = uniforms.uTime.value;
     u.uExp.value = this.post.exp * (1 + this.flash * 1.4 + (w.th.night ? 0 : w.insideNow * 0.5));

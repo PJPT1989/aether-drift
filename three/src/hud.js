@@ -24,7 +24,7 @@ export class Hud {
     g.setTransform(this.d, 0, 0, this.d, 0, 0);
     g.clearRect(0, 0, W, H);
     // soft shades behind the numbers, so they read on bright tracks too
-    const shade = (x, y, r, a) => { const s = g.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, `rgba(4,4,14,${a})`); s.addColorStop(1, 'rgba(4,4,14,0)'); g.fillStyle = s; g.fillRect(x - r, y - r, r * 2, r * 2); };
+    const shade = (x, y, r, a) => { const s = g.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, `rgba(4,4,14,${a * (this.day ? 0.62 : 1)})`); s.addColorStop(1, 'rgba(4,4,14,0)'); g.fillStyle = s; g.fillRect(x - r, y - r, r * 2, r * 2); };
     shade(60 * u, 130 * u, 340 * u, 0.62); shade(W - 120 * u, 120 * u, 210 * u, 0.42); shade(W - 138 * u, H - 100 * u, 230 * u, 0.6);
     // place and lap
     const x = 34 * u;
