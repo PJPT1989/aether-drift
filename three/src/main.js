@@ -123,6 +123,15 @@ class Game {
     this.ui.loading('Warming up the engines', 0.95);
     await frame();
     await this.renderer.compileAsync(this.scene, this.camera);
+    // that leaves out the shadow passes and sends nothing to the graphics card: draw everything once,
+    // also what is hidden or out of sight now
+    const shown = [], rt = new THREE.WebGLRenderTarget(64, 36, { type: THREE.HalfFloatType });
+    this.scene.traverse((o) => { shown.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; });
+    this.renderer.setRenderTarget(rt);
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+    for (const [o, v, f, n] of shown) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; }
+    rt.dispose();
   }
 
   clearCars() { this.views?.forEach((v) => v.dispose()); this.views = []; }
@@ -133,6 +142,7 @@ class Game {
   newRace(opt = {}) {
     this.demo = !!opt.demo;
     this.clearCars();
+    for (const e of this.race?.hazards.events || []) this.audio.event('end', e);
     for (const e of [...this.events3d.live.keys()]) this.events3d.end(e);
     this.race = new Race(this.world.track, { team: this.team, laps: this.laps, shuffle: !flags.has('manual'), emit: (n, d) => this.hear(n, d), ...opt });
     this.player = this.race.player;
@@ -190,14 +200,7 @@ class Game {
     else if (n === 'blast') { const q = near(d.pos); this.sound('blast', { kind: d.e.kind, ...q }); if (q.dist < 60) shake(0.5 * (1 - q.dist / 60)); } else if (n === 'thud') { const q = near(d); this.sound('thud', q); if (q.dist < 40) shake(0.3); } else if (n === 'bolt') { const q = near(d.pos); this.sound('bolt', q); if (q.dist < 80) { this.flash = 1; shake(0.4); } } else if (n === 'results') this.over(d);
   }
 
-  /** One-off sounds: the sound engine's own, or a plain signal. */
-  sound(n, d) {
-    const a = this.audio;
-    if (a.event) { a.event(n, d); return; }
-    const T = { count: [440, 0.18], go: [880, 0.5], orb: [700, 0.25, 'sine', 0.25, 1500], mini: [220, 0.4, 'sawtooth', 0.12, 660], lap: [660, 0.4], finalLap: [780, 0.6], finish: [523, 0.8], begin: [330, 0.5, 'sawtooth', 0.12, 250], spun: [500, 0.5, 'sawtooth', 0.12, 120], click: [520, 0.05, 'sine', 0.12], back: [360, 0.05, 'sine', 0.12] }[n];
-    if (T) a.tone(...T);
-    else if (n !== 'end') a.hit(n === 'hit' ? d / 14 : n === 'land' ? 0.4 : 0.8 * Math.max(0, 1 - (d?.dist || 0) / 120));
-  }
+  sound(n, d) { this.audio.event(n, d); }
 
   over(list) {
     this.last_ = list;

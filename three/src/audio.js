@@ -239,8 +239,4 @@ export class Audio {
     set(this.outside.gain, PLACE[track] * (1 - 0.9 * inside), 0.2);
     for (const k in this.rooms) { set(this.rooms[k].gain, k === kind ? inside * 0.9 : 0, 0.2); if (INDOORS[k] === 'amb_desert') this.rooms[k].rate.value = 0.7; }
   }
-
-  // the trial's main.js still calls these two
-  tone(f, len) { this.event(len === 0.18 ? 'count' : f === 880 ? 'go' : f === 700 ? 'orb' : f === 220 ? 'mini' : f === 660 ? 'lap' : 'finish', 1); }
-  hit(k) { this.event(k === 0.4 ? 'land' : 'hit', k * 14); }
 }

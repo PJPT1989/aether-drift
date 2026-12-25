@@ -52,11 +52,12 @@ if (mode === 'race') {
   await p.keyboard.press('KeyC');
   const links = (await run(p, 1, 1)).links;
   let st;
+  await p.evaluate(() => { window.known = new Set(game.renderer.info.programs.map((x) => x.id)); });
   await p.evaluate(() => { window.autoStep = game.race.step; const o = game.race.step.bind(game.race); game.race.step = (dt) => o(dt, null); });
   for (let i = 0; i < 80; i++) { await p.evaluate((i) => { const k = game.world.track.def.events; if (i % 4 === 1) game.race.hazards.trigger(k[(i >> 2) % 2], game.player, 90); }, i); st = await run(p, 300, 300); if (st.state === 'done') break; }
   await run(p, 1);
   ok('race reaches the results', st.state === 'done', await p.evaluate(() => `${document.querySelector('h2')?.textContent}, ${game.race.cars.filter((x) => x.finished).length} cars home`));
-  ok('no shader built mid-race', st.links === links, `${st.links - links} built`);
+  ok('no shader built mid-race', st.links === links, `${st.links - links} built ` + await p.evaluate(() => game.renderer.info.programs.filter((x) => !known.has(x.id)).map((x) => x.name + ' ' + x.cacheKey.slice(-160)).join('\n')));
   for (let i = 0; i < 3; i++) { await p.keyboard.press('KeyL'); await p.evaluate(() => game.draw(1 / 60, 1)); }
   await click(p, 'restart'); await run(p, 260, 130);
   ok('restart', await p.evaluate(() => game.race.state === 'racing' && game.race.time < 5));
