@@ -165,6 +165,11 @@ export class Audio {
     set(this.place.gain, info.menu ? 0.6 : paused ? 0 : 1, 0.2);
     set(this.echo.gain, inside * (kind === 'conduit' ? 0.6 : 0.45), 0.2);
     this.surroundings(track, inside, kind, set, tr);
+    if (this.car !== car) {                                     // a new race: nothing of the last one goes on
+      this.car = car; this.gear = 0; this.crank = IDLE; this.boosting = false;
+      for (const l of this.events.values()) l?.stop();
+      this.events.clear();
+    }
     if (paused || info.menu) return;
 
     const v = Math.abs(car.speed) / TOP, grounded = car.air < 0.1, slip = Math.abs(car.slip);
@@ -239,8 +244,4 @@ export class Audio {
     set(this.outside.gain, PLACE[track] * (1 - 0.9 * inside), 0.2);
     for (const k in this.rooms) { set(this.rooms[k].gain, k === kind ? inside * 0.9 : 0, 0.2); if (INDOORS[k] === 'amb_desert') this.rooms[k].rate.value = 0.7; }
   }
-
-  // the trial's main.js still calls these two
-  tone(f, len) { this.event(len === 0.18 ? 'count' : f === 880 ? 'go' : f === 700 ? 'orb' : f === 220 ? 'mini' : f === 660 ? 'lap' : 'finish', 1); }
-  hit(k) { this.event(k === 0.4 ? 'land' : 'hit', k * 14); }
 }
