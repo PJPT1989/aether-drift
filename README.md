@@ -106,11 +106,10 @@ view at up to 1080 lines with 2x anti-aliasing and glow, no shadows. **Low**: up
 anti-aliasing or glow, fewer props and particles. In the browser the game drops to Low by itself
 once if the first seconds of a race run under 24 fps and nobody chose a level.
 
-## The three.js trial
-`three/` holds a trial of the game rebuilt in three.js with cars and buildings made in Blender, to see
-how much better it can look in the browser. It has the first track, Ghirapur Nightfall, three car
-bodies and seven computer opponents, with the same driving. It does not have the other tracks, the
-Grand Prix, multiplayer or world events; the Godot game here is still the real one.
+## The three.js version
+`three/` holds the whole game rebuilt in three.js with cars, city and countryside made in Blender and
+recorded sounds: the same tracks, teams, driving, Grand Prix, world events and multiplayer, with much
+richer graphics. It is on trial; the Godot game here is still the one in the shop.
 `three/README.md` says how to build and test it.
 
 ## Files
