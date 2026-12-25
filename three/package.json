@@ -1,11 +1,11 @@
 {
   "name": "aether-drift-three",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
-    "assets": "python3 tools/blender/cars.py && python3 tools/blender/city.py && python3 tools/gen_textures.py && node tools/pack_assets.mjs"
+    "assets": "python3 tools/blender/cars.py && python3 tools/blender/city.py && python3 tools/blender/wilds.py && python3 tools/gen_textures.py && python3 tools/gen_wilds.py && node tools/pack_assets.mjs"
   },
   "dependencies": {
     "@gltf-transform/core": "^4.5.1",

@@ -404,7 +404,7 @@ export class WildWorld extends World {
     g.setIndex(ix);
     if (!rock && !log) g = g.toNonIndexed();
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, this.day2 ||= Object.assign(dayMaterial(this.assets.land, this.th, { side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })));
+    const m = new THREE.Mesh(g, this.day2 ||= Object.assign(dayMaterial(this.assets.land, this.th, { side: THREE.DoubleSide, shadowSide: THREE.BackSide })));
     m.castShadow = m.receiveShadow = true;
     this.scene.add(m);
     if (!rock && !log) {       // a cornice, a gold disc and two guardians by the doors

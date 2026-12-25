@@ -72,11 +72,12 @@ Sister project: `PJPT1989/ashen-depths` (same tooling). The web build is publish
   res + 4x MSAA + shadows + glow, MEDIUM up to 1080 lines + 2x MSAA + glow, LOW up to 720 lines, no
   MSAA or glow, fewer props and particles.
 
-## three.js trial (`three/`)
-- A trial of track 1 in three.js with Blender-made assets, separate from the Godot game (Godot
-  ignores the folder). `three/README.md` has the build, the tests and how it is put together. The
-  driving is a port of `scripts/car.gd` and `scripts/track.gd`: when their numbers or the first
-  layout change, change `three/src/car.js`, `track.js` and rerun `three/tools/gen_textures.py`.
+## three.js version (`three/`)
+- The whole game in three.js with Blender-made assets, separate from the Godot game (Godot ignores the
+  folder), on trial at the shop's unlinked `hry-aether-drift-3d.html` until Petr approves the swap.
+  `three/README.md` has the build, the tests and how it is put together. Layouts, driving, AI, events
+  and rules are ports of `tracks.gd`, `car.gd`, `hazards.gd` and `race.gd`: when their numbers change,
+  change `three/src/car.js`, `hazards.js`, `race.js` too and rerun `three/tools/gen_textures.py`.
 
 ## Code conventions
 - GDScript with tabs, static types where the surrounding code has them, `##` doc comment at the top

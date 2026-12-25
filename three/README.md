@@ -1,6 +1,7 @@
-# Aether Drift: three.js trial
+# Aether Drift in three.js
 
-The first track, Ghirapur Nightfall, in three.js with assets made in Blender.
+The whole game in three.js with assets made in Blender: six tracks, eight cars, quick race, Grand
+Prix, world events and online rooms. The driving, layouts and rules are the Godot game's.
 
 ## Build
 ```
@@ -11,12 +12,13 @@ The finished assets are in `public/assets`. To make them again (needs `pip insta
 `npm run assets`; see `package.json` for the steps.
 
 ## Test
-- `node tools/simtest.mjs` races one lap with eight AI cars without drawing; every car must finish.
-- `node tools/playtest.mjs` plays a full race in headless Chromium: menu, keys, pause, results,
-  restart. It must end with every line passing and no shaders built during the race.
-- `node tools/shots.mjs <dir> [names]` saves screenshots (street, drift, conduit, view, menu, ...).
-  `SIZE` sets the size and `Q` the quality (0 low, 1 medium, 2 high).
-
+- `node tools/simtest.mjs [track]` races one lap with eight AI cars on every track without drawing;
+  every car must finish.
+- `node tools/playtest.mjs race` plays a full race in headless Chromium (`TRACK=0..5`): menus, keys,
+  pause, events, results, restart, and no shader built during the race. `gp` drives a whole Grand
+  Prix, `net` a host and a guest in two tabs. Every line must say ok.
+- `node tools/shots.mjs <dir> <track:metres[:key=value]> ...` saves screenshots; the keys are at the
+  top of the script. `SIZE` sets the size, `Q` the quality (0 low, 1 medium, 2 high).
 - `node tools/soundtest.mjs <dir> [track]` renders the sound of 45 seconds of racing on every track
   to WAV files (a few seconds each) and checks that nothing is silent, clipped or missing.
 
@@ -30,11 +32,16 @@ passed on as raw files, so the originals are not here. `python3 tools/gen_audio.
 ## How it is put together
 | Path | What |
 | --- | --- |
-| `tools/blender/` | Models and bakes the cars and the city with Blender's Python module |
-| `tools/gen_textures.py` | Street textures, and `src/track1.json` from the Godot game's `tracks.gd` |
+| `tools/blender/` | Models and bakes the cars, the city and the open country (`wilds.py`) with Blender's Python module |
+| `tools/gen_textures.py`, `tools/gen_wilds.py` | Street textures and `src/tracks.json` from the Godot game's `tracks.gd`; land tiles and leaves |
 | `tools/pack_assets.mjs` | Packs the models for the web |
-| `src/track.js`, `src/car.js` | Layout and driving, ported from the Godot game |
-| `src/road.js` | The wet street: mirror image, lamp light, headlights |
-| `src/world.js`, `src/materials.js`, `src/sky.js` | City, window rooms, paint, sky |
-| `src/post.js` | Bloom, speed blur, colour |
-| `src/main.js`, `src/hud.js`, `src/audio.js` | Race, menus, display, sound |
+| `src/track.js`, `src/car.js`, `src/hazards.js`, `src/race.js` | Layouts, driving, world events and rules, ported from the Godot game; they draw nothing |
+| `src/net.js` | Online rooms: WebRTC, the host runs the race. Room prefix `3`, apart from the Godot game's |
+| `src/themes.js` | How each track looks: light, haze, sky, road, land, tunnels |
+| `src/world.js`, `src/road.js`, `src/materials.js` | The night tracks: city, wet street with its mirror image, window rooms, paint |
+| `src/wilds.js`, `src/daylight.js` | The four day tracks: ground, scenery, tunnels, river, their materials |
+| `src/cars3d.js`, `src/events3d.js`, `src/sky.js`, `src/post.js` | Cars and particles, the look of the events, skies, bloom and colour |
+| `src/main.js`, `src/ui.js`, `src/hud.js`, `src/audio.js` | Loading, race flow, camera and quality; menus; display; sound |
+
+Everything a race may show is built and drawn once while loading (`Game.warm`); a material or light
+that first appears mid-race makes the browser stutter. Keep the number of lights constant.
