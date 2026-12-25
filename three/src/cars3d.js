@@ -8,8 +8,16 @@ const WHEELS = {
   wedge: [[0.86, -1.40, 0.35], [0.90, 1.42, 0.395]],
   spike: [[0.85, -1.40, 0.36], [0.89, 1.42, 0.385]],
   ramjet: [[0.71, -1.40, 0.36], [0.74, 1.42, 0.385]],
+  chariot: [[0.84, -1.40, 0.36], [0.88, 1.42, 0.40]],
+  pod: [[0.83, -1.40, 0.36], [0.86, 1.42, 0.39]],
+  rocket: [[0.84, -1.40, 0.36], [0.88, 1.42, 0.42]],
+  fin: [[0.84, -1.40, 0.35], [0.88, 1.42, 0.39]],
+  rig: [[0.87, -1.40, 0.44], [0.89, 1.42, 0.45]],
 };
-const JETS = { wedge: [[0.40, 0.425, 2.3, 0.055]], spike: [[0.39, 0.425, 2.3, 0.055]], ramjet: [[1.12, 0.70, 2.12, 0.2]] };
+// flames: across (0 = one in the middle), up, back, radius
+const JETS = {
+  chariot: [[0, 0.55, 2.34, 0.13]], pod: [[0.52, 0.55, 2.32, 0.08]], rocket: [[0, 1.26, 2.3, 0.3]], fin: [[0.39, 0.425, 2.3, 0.055]], rig: [[0.80, 2.15, 1.95, 0.07]],
+  wedge: [[0.40, 0.425, 2.3, 0.055]], spike: [[0.39, 0.425, 2.3, 0.055]], ramjet: [[1.12, 0.70, 2.12, 0.2]] };
 
 const flameMat = (glow) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -34,6 +42,7 @@ export class CarView {
     const mk = (n, layer) => {
       const f = fold(gl.getObjectByName(n), tint), m = new THREE.Mesh(f.geo, f.keys.map((k) => mats[k]));
       m.layers.set(layer);
+      m.castShadow = m.receiveShadow = true;
       return m;
     };
     this.hi = mk('body_hi', 0);
@@ -54,7 +63,7 @@ export class CarView {
     this.flames = [];
     const cone = new THREE.CylinderGeometry(0.02, 1, 1, 18, 8, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);
     this.fm = flameMat(t.glow);
-    for (const [x, y, z, r] of JETS[t.model]) for (const s of [-1, 1]) {
+    for (const [x, y, z, r] of JETS[t.model]) for (const s of x ? [-1, 1] : [1]) {
       const f = new THREE.Mesh(cone, this.fm);
       f.position.set(s * x, y, z);
       f.scale.set(r, r, 0.5);
@@ -64,12 +73,19 @@ export class CarView {
       this.flames.push(f);
     }
     scene.add(this.root);
+    this.scene = scene;
     this.power = 0.2;
+  }
+
+  dispose() {
+    this.scene.remove(this.root);
+    this.paint.dispose(); this.fm.dispose();
+    this.root.traverse((o) => o.isMesh && o.geometry.dispose());
   }
 
   update(alpha, dt, camPos, roadMat, k, isPlayer) {
     const c = this.car, p = c.prev || c.pos, q = this.root.position;
-    q.set(lerp(p.x, c.pos.x, alpha), lerp(p.y, c.pos.y, alpha) + 0.02, lerp(p.z, c.pos.z, alpha));
+    q.set(lerp(p.x, c.pos.x, alpha), lerp(p.y, c.pos.y, alpha) + 0.02 + lerp(p.hop || 0, c.hop(), alpha), lerp(p.z, c.pos.z, alpha));
     this.yaw = lerpAngle(p.yaw ?? c.yaw, c.yaw, alpha);
     this.root.rotation.set(lerp(p.pitch ?? c.pitch, c.pitch, alpha), this.yaw, 0, 'YXZ');
     this.body.rotation.z = lerp(p.roll ?? c.roll, c.roll, alpha);
@@ -88,15 +104,15 @@ export class CarView {
     this.fm.uniforms.uP.value = this.power * (0.85 + Math.random() * 0.3);
     for (const f of this.flames) f.scale.set(f.userData.r * (0.9 + this.power * 0.35), f.userData.r * (0.9 + this.power * 0.35), (0.25 + this.power * 2.6) * (0.9 + Math.random() * 0.2) * (f.userData.r > 0.1 ? 1 : 0.55));
     const u = roadMat.uniforms;
-    u.uCar.value[k].set(q.x, q.y - 0.02 - c.air, q.z, this.yaw);
-    u.uFx.value[k].set(c.brake > 0 ? 1 : 0, c.boosting ? 1 : 0, c.air, isPlayer ? 1 : 0.55);
+    u.uCar.value[k].set(q.x, q.y - 0.02 - c.air - c.hop(), q.z, this.yaw);
+    u.uFx.value[k].set(c.brake > 0 ? 1 : 0, c.boosting ? 1 : 0, c.air + c.hop(), isPlayer ? 1 : 0.55);
     u.uGlow.value[k].set(...c.team.glow);
   }
 }
 
 /** Tyre smoke, sparks and orb bursts: one pool of soft points. */
 export class Particles {
-  constructor(scene, n = 420) {
+  constructor(scene, n = 900) {
     this.n = n; this.i = 0;
     this.d = Array.from({ length: n }, () => ({ life: 0 }));
     const g = this.g = new THREE.BufferGeometry();

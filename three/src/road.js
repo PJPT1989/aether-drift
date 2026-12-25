@@ -2,8 +2,8 @@
 // worked out once into a small map along the lap; headlights, tail lights, underglow and the soft
 // shadow of every car are added in the shader, and puddles mirror the scene.
 import * as THREE from 'three';
-import { HW, CURB, LIMIT } from './track.js';
-import { HASH, FOG, uniforms } from './materials.js';
+import { CURB } from './track.js';
+import { HASH, uniforms } from './materials.js';
 
 export const SPREAD = 26;     // metres either side of the centre line covered by the light map
 const COLS = 40;
@@ -36,15 +36,16 @@ export function bakeLight(track, lamps) {
   return t;
 }
 
-export function roadMaterial(tex, light, length) {
+export function roadMaterial(tex, light, track, th) {
+  const HW = track.hw, LIMIT = track.limit, length = track.length, v3 = (c) => `vec3(${c.map((x) => x.toFixed(4)).join(',')})`;
   return new THREE.ShaderMaterial({
     uniforms: {
       tCol: { value: tex.col }, tNrm: { value: tex.nrm }, tOrm: { value: tex.orm }, tLight: { value: light }, tRefl: { value: null },
-      uRefl: { value: new THREE.Matrix4() }, uReflOn: { value: 1 }, uLen: { value: length }, uFog: { value: FOG.clone() }, uFogD: { value: 0.0026 },
+      uRefl: { value: new THREE.Matrix4() }, uReflOn: { value: 1 }, uLen: { value: length }, uFog: { value: new THREE.Color(...th.fog) }, uFogD: { value: th.fogD },
       uCar: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) },
       uFx: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },       // brake, boost, lift, headlights
       uGlow: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) },
-      uAmb: { value: new THREE.Color(0.055, 0.058, 0.125) }, uTime: uniforms.uTime,
+      uAmb: { value: new THREE.Color(...th.amb) }, uTime: uniforms.uTime,
     },
     vertexShader: /* glsl */`
       attribute vec2 aSt; attribute vec3 aRight;
@@ -65,17 +66,17 @@ export function roadMaterial(tex, light, length) {
         bool road = al < ${HW.toFixed(1)}, curb = al >= ${HW.toFixed(1)} && al < ${(HW + CURB).toFixed(1)};
         if (road) {
           col = mix(vec3(dot(col, vec3(.333))) + vec3(-.004, 0., .012), col, .5); col = mix(col, vec3(.075, .075, .088), .62) * .70 * (1. - .28 * exp(-pow((al - 2.6) / 1.1, 2.)));          // polished by the racing line
-          float edge = line(al, 6.95, .075) + line(al, 6.68, .025);
+          float edge = line(al, ${(HW - 0.55).toFixed(2)}, .075) + line(al, ${(HW - 0.82).toFixed(2)}, .025);
           float dash = line(lat, 0., .06) * step(.42, fract(s / 9.));
           float sun = 0.;
           { vec2 q = vec2(lat, mod(s, 120.) - 60.); float r = length(q), a = atan(q.y, q.x);   // a brass sun let into the street
             sun = line(r, 2.6, .07) + line(r, 1.5, .05) + step(1.6, r) * step(r, 2.5) * smoothstep(.35, .6, cos(a * 12.)); }
           float inlay = clamp(edge + dash + sun, 0., 1.);
-          col = mix(col, vec3(.78, .40, .17), inlay); metal = inlay; rough = mix(rough, .24, inlay); tn.xy *= 1. - inlay * .8;
-          emi += vec3(1., .42, .10) * line(al, 6.95, .035) * .9;
+          col = mix(col, ${v3(th.line)}, inlay); metal = inlay; rough = mix(rough, .24, inlay); tn.xy *= 1. - inlay * .8;
+          emi += ${v3(th.glow)} * line(al, ${(HW - 0.55).toFixed(2)}, .035) * .9;
         } else if (curb) {
           float k = step(.5, fract(s / 6.));
-          col = mix(vec3(.50, .20, .075), vec3(.045, .055, .20), k) * (.7 + .5 * col.r); tn.xy *= .25; rough = .34;
+          col = mix(${v3(th.curb[0])}, ${v3(th.curb[1])}, k) * (.7 + .5 * col.r); tn.xy *= .25; rough = .34;
         } else if (al < ${(LIMIT + 0.4).toFixed(1)}) col *= .5;
         else { uv = vec2(lat, s) / 9.; col = texture2D(tCol, uv).rgb * vec3(.66, .58, .55); tn = texture2D(tNrm, uv).rgb * 2. - 1.; }
         float puddle = road || curb ? smoothstep(.34, .60, big * .8 + mid * .22 + (1. - orm.r) * .16) : smoothstep(.55, .75, big + mid * .15) * .6;
@@ -128,7 +129,8 @@ export function roadMaterial(tex, light, length) {
 
 /** The strip itself, in pieces of 300 m so the ones out of sight are skipped. */
 export function roadMeshes(track, mat) {
-  const prof = [[-SPREAD, 0.1], [-LIMIT - 0.42, 0.16], [-LIMIT - 0.4, 0.0], [-HW - CURB - 0.05, 0.0], [-HW - CURB, 0.05], [-HW - 0.9, 0.13], [-HW - 0.35, 0.12], [-HW, 0.0], [-3.75, 0.02], [0, 0.035]];
+  const HW = track.hw, LIMIT = track.limit;
+  const prof = [[-SPREAD, 0.1], [-LIMIT - 0.42, 0.16], [-LIMIT - 0.4, 0.0], [-HW - CURB - 0.05, 0.0], [-HW - CURB, 0.05], [-HW - 0.9, 0.13], [-HW - 0.35, 0.12], [-HW, 0.0], [-HW / 2, 0.02], [0, 0.035]];
   const full = [...prof, ...prof.slice(0, -1).reverse().map(([a, b]) => [-a, b])];
   const out = [], n = track.n, K = full.length, o = {};
   for (let i0 = 0; i0 < n; i0 += 150) {

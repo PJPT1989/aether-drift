@@ -1,30 +1,22 @@
 // Everything along the lap besides the street itself: rails, lamps, tunnels, the city with its
 // instanced buildings, arches over the road, spires, bend markers, aether orbs and thopters.
 import * as THREE from 'three';
-import { Track, HW, CURB, LIMIT, SPACING } from './track.js';
-import { Builder, FOG, HASH, facadeMaterial, fold, propMaterial, uniforms } from './materials.js';
+import { Track, rng, SPACING } from './track.js';
+import { INDOOR as TUNNEL, THEMES } from './themes.js';
+import { Builder, HASH, facadeMaterial, fold, propMaterial, uniforms } from './materials.js';
 import { bakeLight, Mirror, roadMaterial, roadMeshes, SPREAD } from './road.js';
 
 const COPPER = [0.60, 0.27, 0.12], BRASS = [0.72, 0.46, 0.17], IRON = [0.03, 0.03, 0.04];
 const WARM = [1.0, 0.58, 0.26];
-const TUNNEL = {
-  foundry: { wall: [0.16, 0.10, 0.075], trim: [0.42, 0.18, 0.08], lamp: [1.0, 0.36, 0.08], fog: [0.10, 0.035, 0.012] },
-  conduit: { wall: [0.055, 0.06, 0.09], trim: [0.42, 0.27, 0.10], lamp: [0.16, 0.72, 1.0], fog: [0.012, 0.05, 0.085] },
-};
-
-function rng(seed) {
-  let a = seed;
-  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-}
 
 /** A crowd of the same model: positions kept in arrays, the near ones copied to the GPU as you drive. */
-class Crowd {
-  constructor(scene, hi, lo, mats, { near = 150, far = 1100, max = 220 } = {}) {
+export class Crowd {
+  constructor(scene, hi, lo, mats, { near = 150, far = 1100, max = 220, back = 6, cast = false } = {}) {
     this.items = [];
-    this.near = near; this.far = far; this.max = max;
+    this.near = near; this.far = far; this.max = max; this.back = back;
     const mk = (f, layer) => {
       const m = new THREE.InstancedMesh(f.geo, f.keys.map((k) => mats[k]), max);
-      m.frustumCulled = false; m.count = 0; m.layers.set(layer[0]);
+      m.frustumCulled = false; m.count = 0; m.layers.set(layer[0]); m.castShadow = cast; m.receiveShadow = cast;
       layer.slice(1).forEach((l) => m.layers.enable(l));
       scene.add(m);
       return m;
@@ -41,7 +33,7 @@ class Crowd {
       const dx = it.x - cam.x, dz = it.z - cam.z, d2 = dx * dx + dz * dz;
       if (d2 > this.far * this.far) continue;
       const a = dx * dir.x + dz * dir.z, side = Math.abs(dx * -dir.z + dz * dir.x);
-      if (a < -it.r - 6 || side > (Math.max(a, 0) + it.r) * 1.5 + it.r + 8) continue;     // behind, or outside a wide view cone
+      if (a < -it.r - this.back || side > (Math.max(a, 0) + it.r) * 1.5 + it.r + this.back + 2) continue;     // behind, or outside a wide view cone
       if (!this.lo || d2 < this.near * this.near) {
         if (h < this.max) this.hi.setMatrixAt(h++, it.m);
         if (this.lo && q < this.max) this.mir.setMatrixAt(q++, it.m);
@@ -52,18 +44,31 @@ class Crowd {
 }
 
 export class World {
-  constructor(scene, assets) {
-    this.scene = scene;
-    this.track = new Track();
+  constructor(scene, assets, index, sky) {
+    this.main = scene;
+    this.scene = new THREE.Group();       // everything of this track, so it can be thrown away together
+    scene.add(this.scene);
+    this.track = new Track(index);
+    this.th = THEMES[index];
+    this.sky = sky;
     this.assets = assets;
     this.crowds = [];
     this.lamps = [];
-    this.fogNow = FOG.clone();
-    this.prop = propMaterial({ street: 0.35 });
+    this.fogNow = this.fogOut = new THREE.Color(...this.th.fog);
+    this.fogNow = this.fogOut.clone();
+    this.fogMul = 1;          // a sandstorm raises it
     this.build();
   }
 
+  dispose() {
+    this.main.remove(this.scene);
+    this.scene.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) m?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.dispose?.(); });
+    this.light?.dispose();
+    this.mirror?.rt.dispose();
+  }
+
   build() {
+    this.prop = propMaterial({ street: 0.35 });
     const t = this.track, s = this.scene, city = this.assets.city, tex = this.assets.tex;
     const node = (n) => city.getObjectByName(n);
     const mats = {
@@ -72,7 +77,7 @@ export class World {
     };
     this.placeLamps(node, mats);
     this.light = bakeLight(t, this.lamps);
-    this.roadMat = roadMaterial(tex.pave, this.light, t.length);
+    this.roadMat = roadMaterial(tex.pave, this.light, t, this.th);
     this.mirror = new Mirror();
     this.road = new THREE.Group();
     roadMeshes(t, this.roadMat).forEach((m) => this.road.add(m));
@@ -80,6 +85,8 @@ export class World {
     this.rails();
     this.tunnels(tex.plate);
     this.terrain();
+    this.keep = [];
+    if (this.th.finale) this.finale();
     this.buildCity(node, mats);
     this.arches(node, mats);
     this.glows();
@@ -89,7 +96,7 @@ export class World {
     this.motes();
     // four lights that hop from lamp to lamp with the player, for highlights on the paint
     this.pool = Array.from({ length: 4 }, () => { const l = new THREE.PointLight(0xffffff, 0, 34, 1.7); s.add(l); return l; });
-    this.moon = new THREE.DirectionalLight(new THREE.Color(0.55, 0.65, 1.0), 0.55);
+    this.moon = new THREE.DirectionalLight(new THREE.Color(...this.th.moon), 0.55);
     this.moon.position.set(-0.55, 0.42, -0.72);
     s.add(this.moon);
   }
@@ -101,6 +108,7 @@ export class World {
   }
 
   placeLamps(node, mats) {
+    const LIMIT = this.track.limit;
     const t = this.track, c = this.crowd(node, mats, 'lamp', null, { far: 420, max: 90 }), m = new THREE.Matrix4(), o = {};
     this.lampPosts = [];
     let side = 1;
@@ -125,6 +133,7 @@ export class World {
   }
 
   rails() {
+    const LIMIT = this.track.limit;
     const t = this.track, g = new THREE.Group();
     const circle = (cy, r, k) => Array.from({ length: k }, (_, q) => [Math.cos(-q / k * 6.2832) * r, cy + Math.sin(-q / k * 6.2832) * r]);
     for (let i0 = 0; i0 < t.n; i0 += 150) {
@@ -136,7 +145,7 @@ export class World {
         b.sweep(t, idx, off(circle(0.94, 0.11, 10)), COPPER, [0.28, 0.9, 0], { closed: true, flip: true });
         b.sweep(t, idx, off(circle(0.56, 0.075, 8)), COPPER, [0.32, 0.9, 0], { closed: true, flip: true });
         b.sweep(t, idx, off([[-0.045, 0.22], [-0.045, 0.36], [0.045, 0.36], [0.045, 0.22]]), IRON, [0.5, 0.6, 0], { closed: true });
-        b.sweep(t, idx, off(circle(1.11, 0.035, 6)), [1.0, 0.45, 0.12], [0.5, 0, 1.7], { closed: true, flip: true });
+        b.sweep(t, idx, off(circle(1.11, 0.035, 6)), this.th.rail, [0.5, 0, 1.7], { closed: true, flip: true });
         for (let i = i0; i < i1; i += 4) {
           b.box(t, i, s * (LIMIT + 0.18), 0.5, [0.13, 1.06, 0.13], IRON, [0.45, 0.7, 0]);
           b.box(t, i, s * (LIMIT + 0.18), 1.05, [0.2, 0.09, 0.2], BRASS, [0.28, 0.95, 0]);
@@ -151,7 +160,7 @@ export class World {
   }
 
   tunnels(plate) {
-    const t = this.track, w = LIMIT + 1, o = {};
+    const LIMIT = this.track.limit, t = this.track, w = LIMIT + 1, o = {};
     const mat = propMaterial({ street: 0 });
     const wallMat = new THREE.MeshStandardMaterial({ map: plate.col, normalMap: plate.nrm, roughnessMap: plate.orm, metalnessMap: plate.orm, vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide });
     // light from the tunnel's own lamps is worked out per vertex and carried in `aLit`
@@ -274,11 +283,13 @@ export class World {
   }
 
   buildCity(node, mats) {
+    const LIMIT = this.track.limit;
     const t = this.track, r = rng(11), taken = new Map(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), o = {};
     const size = { b0: [18, 15], b1: [24, 15], b2: [15, 15], b3: [21, 16], b4: [18, 18], b5: [15, 13], b6: [27, 17] };
     this.city = {};
     for (const k of Object.keys(size)) this.city[k] = this.crowd(node, mats, k + '_hi', k + '_lo', { near: 170, far: 1000, max: 260 });
     this.city.spire = this.crowd(node, mats, 'spire', null, { far: 2600, max: 12 });
+    for (const [x, z, rad] of this.keep) { const k = Math.floor(x / 40) + ',' + Math.floor(z / 40); if (!taken.has(k)) taken.set(k, []); taken.get(k).push([x, z, rad]); }
     const free = (x, z, rad) => {
       const cx = Math.floor(x / 40), cz = Math.floor(z / 40);
       for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const u of taken.get((cx + a) + ',' + (cz + b)) || []) if ((u[0] - x) ** 2 + (u[1] - z) ** 2 < (u[2] + rad) ** 2) return false;
@@ -330,7 +341,7 @@ export class World {
 
   arches(node, mats) {
     const t = this.track, c = this.crowd(node, mats, 'arch', null, { far: 900, max: 14 }), g = this.crowd(node, mats, 'gantry', null, { far: 900, max: 2 }), m = new THREE.Matrix4();
-    const place = (cr, i) => { const p = t.at(i, 0, 0); m.makeRotationY(t.yawAt(i)).setPosition(p.x, p.y, p.z); cr.add(m, 16); };
+    const place = (cr, i) => { const p = t.at(i, 0, 0); m.makeRotationY(t.yawAt(i)).scale(new THREE.Vector3((t.limit + 2.4) / 13.2, 1, 1)).setPosition(p.x, p.y, p.z); cr.add(m, 16); };
     for (let i = 95; i < t.n - 60; i += 118) if (!t.isIndoor(i, 14)) place(c, i);
     place(g, 1);
   }
@@ -358,6 +369,7 @@ export class World {
 
   /** Lit arrow boards on the outside of every sharp bend. */
   chevrons() {
+    const LIMIT = this.track.limit;
     const t = this.track, list = [];
     for (let i = 0; i < t.n; i += 5) {
       const a = i * 3, b = ((i + 6) % t.n) * 3, cr = t.T[a] * t.T[b + 2] - t.T[a + 2] * t.T[b];     // > 0 turns right
@@ -380,36 +392,22 @@ export class World {
   }
 
   orbs() {
-    const t = this.track, r = rng(5);
-    this.orbList = [];
-    for (let d = 180; d < t.length - 80; d += 220 + r() * 100) {
-      const lane = (r() * 1.2 - 0.6) * HW;
-      for (let c = 0; c < 4; c++) { const i = t.idxAt(d + c * 7); this.orbList.push({ i, ...t.at(i, lane, 1.1), t: 0 }); }
-    }
-    const n = this.orbList.length;
+    const n = this.track.orbs.length;
     this.orbCore = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.34, 3), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 3.4, 4.6) }), n);
     this.orbRing = new THREE.InstancedMesh(new THREE.TorusGeometry(0.62, 0.035, 8, 36), new THREE.MeshStandardMaterial({ color: new THREE.Color(...BRASS), metalness: 0.95, roughness: 0.25, emissive: new THREE.Color(0.05, 0.3, 0.4) }), n);
     for (const m of [this.orbCore, this.orbRing]) { m.frustumCulled = false; m.layers.enable(1); this.scene.add(m); }
   }
 
-  /** True when a car at `p` near sample `i` picks up an orb. */
-  collect(p, i) {
-    for (const o of this.orbList) {
-      if (o.t > 0 || Math.abs(o.i - i) > 4) continue;
-      if ((p.x - o.x) ** 2 + (p.y + 1 - o.y) ** 2 + (p.z - o.z) ** 2 < 6) { o.t = 8; return true; }
-    }
-    return false;
-  }
-
   thopters(node, mats) {
     const t = this.track, r = rng(3), n = 34;
     this.flyers = Array.from({ length: n }, () => { const i = Math.floor(r() * t.n); return { c: t.at(i, (r() - 0.5) * 60, 17 + r() * 22), r: 18 + r() * 34, s: (0.16 + r() * 0.2) * (r() < 0.5 ? -1 : 1), p: r() * 6.28 }; });
-    const mk = (nm, k) => { const f = fold(node(nm)), m = new THREE.InstancedMesh(f.geo, f.keys.map((q) => mats[q]), k); m.frustumCulled = false; m.material.forEach?.((x) => { x.side = THREE.FrontSide; }); this.scene.add(m); return m; };
+    const mk = (nm, k) => { const f = fold(node(nm)), m = new THREE.InstancedMesh(f.geo, f.keys.map((q) => mats[q]), k); m.frustumCulled = false; this.scene.add(m); return m; };
     this.fBody = mk('thopter', n);
     this.fWing = mk('thopter_wing', n * 2);
   }
 
-  motes() {
+  motes(m = [[0.2, 0.8, 1], [1, 0.6, 0.2]]) {
+    const c = (a) => `vec3(${a.map((x) => x.toFixed(3)).join(',')})`;
     const n = 420, p = new Float32Array(n * 3), r = rng(9);
     for (let i = 0; i < n * 3; i++) p[i] = r();
     const g = new THREE.BufferGeometry();
@@ -419,18 +417,25 @@ export class World {
       vertexShader: `uniform float uTime, uH; varying float vA, vK; void main(){ vec3 b = vec3(70., 22., 70.); vec3 p = position * b + vec3(sin(uTime * .3 + position.x * 40.), uTime * .5, cos(uTime * .24 + position.z * 50.)) * 1.2;
         p = mod(p - cameraPosition, b) - b * .5 + cameraPosition; vec4 v = viewMatrix * vec4(p, 1.); float d = -v.z; vK = fract(position.x * 77.);
         vA = smoothstep(35., 12., d) * smoothstep(1.5, 5., d) * (.5 + .5 * sin(uTime * 2. + position.y * 90.)); gl_PointSize = uH * .055 / max(d, .5); gl_Position = projectionMatrix * v; }`,
-      fragmentShader: `varying float vA, vK; void main(){ float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(mix(vec3(.2, .8, 1.), vec3(1., .6, .2), step(.7, vK)) * exp(-r * r * 6.) * vA * .9, 1.); }`,
+      fragmentShader: `varying float vA, vK; void main(){ float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(mix(${c(m[0])}, ${c(m[1])}, step(.7, vK)) * exp(-r * r * 6.) * vA * .9, 1.); }`,
     });
-    const m = new THREE.Points(g, this.moteMat);
-    m.frustumCulled = false;
-    this.scene.add(m);
+    const pts = new THREE.Points(g, this.moteMat);
+    pts.frustumCulled = false;
+    this.scene.add(pts);
   }
 
   /** Called every frame: instances near the camera, lights round the player, tunnel air. */
   update(dt, cam, dir, player, frame, force) {
-    const t = this.track, time = uniforms.uTime.value, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     if (force || frame % 6 === 0) for (const c of this.crowds) c.update(cam.position, dir);
-    if (force || frame % 3 === 0) {
+    this.lampPool(player, force || frame % 3 === 0);
+    this.air(cam, player);
+    this.movers(dt, cam, force);
+  }
+
+  /** The few real lights stand at the lamps nearest to the player. */
+  lampPool(player, now) {
+    const t = this.track;
+    if (now) {
       const near = [];
       const lim = 16;
       for (const l of this.lamps) {
@@ -447,21 +452,27 @@ export class World {
         p.intensity = l[1].k * 2.6 * Math.min(1, Math.max(0, (edge - l[0]) / 160 + 0.12));    // fades out before it hops away
       });
     }
-    const vi = t.locate(cam.position, player.idx), f = t.inside[vi];
+  }
+
+  /** Fog and light where the camera is, outside or in a tunnel. */
+  air(cam, player) {
+    const t = this.track, vi = t.locate(cam.position, player.idx), f = t.inside[vi];
     const st = t.insideOf[vi] >= 0 ? TUNNEL[t.indoor[t.insideOf[vi]].kind] : null;
-    this.fogNow.copy(FOG);
+    this.fogNow.copy(this.fogOut);
     if (st) this.fogNow.lerp(new THREE.Color(...st.fog), f);
-    this.scene.fog.color.copy(this.fogNow);
-    this.scene.fog.density = 0.0026 + f * 0.003;
-    this.scene.environmentIntensity = 0.85 - f * 0.5;
+    this.main.fog.color.copy(this.fogNow);
+    this.main.fog.density = this.th.fogD * this.fogMul + f * 0.003;
+    this.main.environmentIntensity = this.th.env - f * 0.5;
     this.moon.intensity = 0.55 * (1 - f);
     this.roadMat.uniforms.uFog.value.copy(this.fogNow);
-    this.roadMat.uniforms.uFogD.value = this.scene.fog.density;
-    this.roadMat.uniforms.uAmb.value.setRGB(0.055, 0.058, 0.125).multiplyScalar(1 - f * 0.7);
+    this.roadMat.uniforms.uFogD.value = this.main.fog.density;
+    this.roadMat.uniforms.uAmb.value.setRGB(...this.th.amb).multiplyScalar(1 - f * 0.7);
     this.insideNow = f;
+  }
 
-    this.orbList.forEach((o, k) => {
-      o.t = Math.max(0, o.t - dt);
+  movers(dt, cam, force) {
+    const t = this.track, time = uniforms.uTime.value, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    t.orbs.forEach((o, k) => {
       const s = o.t > 0 ? 0.0001 : 1;
       if (Math.abs(o.x - cam.position.x) + Math.abs(o.z - cam.position.z) > 500 && !force) return;
       const y = o.y + Math.sin(time * 2 + k) * 0.08;
@@ -471,6 +482,11 @@ export class World {
       this.orbRing.setMatrixAt(k, m);
     });
     this.orbCore.instanceMatrix.needsUpdate = this.orbRing.instanceMatrix.needsUpdate = true;
+    if (this.flyers) this.flap(time);
+  }
+
+  flap(time) {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     this.flyers.forEach((y, k) => {
       const a = y.p + time * y.s, up = Math.sin(time * 1.1 + k) * 0.8, dirn = Math.sign(y.s);
       const pos = new THREE.Vector3(y.c.x + Math.cos(a) * y.r, y.c.y + up, y.c.z + Math.sin(a) * y.r);
@@ -485,5 +501,27 @@ export class World {
       }
     });
     this.fBody.instanceMatrix.needsUpdate = this.fWing.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Track 6: grandstands with a full house, the trophy, banners along the street. */
+  finale() {
+    const t = this.track, lib = this.assets.common, m = new THREE.Matrix4(), r = rng(21), mats = { misc: propMaterial({ street: 1.6 }) };
+    const mk = (n, opt) => { const c = new Crowd(this.scene, fold(lib.getObjectByName(n)), null, mats, opt); this.crowds.push(c); return c; };
+    const st = mk('stands', { far: 700, max: 12 }), tr = mk('trophy', { far: 1200, max: 2 }), bn = mk('banner', { far: 420, max: 60 });
+    for (const [kind, f, side, dist] of t.def.landmarks) {
+      if (kind === 'spire') continue;
+      const i = t.idxAt(f * t.length + (f < 0.05 ? 24 : 0)), s = side || 1;
+      const p = t.at(i, s * (t.limit + (kind === 'trophy' ? 13 : 9.5)));
+      m.makeRotationY(Math.atan2(-s * t.R[i * 2], -s * t.R[i * 2 + 1])).setPosition(p.x, p.y + 0.1, p.z);
+      (kind === 'trophy' ? tr : st).add(m, 16);
+      this.keep.push([p.x, p.z, 17]);
+    }
+    for (let d = 60; d < t.length - 40; d += 36 + r() * 30) {
+      const i = t.idxAt(d), s = r() < 0.5 ? -1 : 1;
+      if (t.isIndoor(i, 4)) continue;
+      const p = t.at(i, s * (t.limit + 2.6));
+      m.makeRotationY(t.yawAt(i) + (s > 0 ? Math.PI / 2 : -Math.PI / 2)).setPosition(p.x, p.y + 0.1, p.z);
+      bn.add(m, 6);
+    }
   }
 }
