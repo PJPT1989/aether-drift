@@ -165,6 +165,11 @@ export class Audio {
     set(this.place.gain, info.menu ? 0.6 : paused ? 0 : 1, 0.2);
     set(this.echo.gain, inside * (kind === 'conduit' ? 0.6 : 0.45), 0.2);
     this.surroundings(track, inside, kind, set, tr);
+    if (this.car !== car) {                                     // a new race: nothing of the last one goes on
+      this.car = car; this.gear = 0; this.crank = IDLE; this.boosting = false;
+      for (const l of this.events.values()) l?.stop();
+      this.events.clear();
+    }
     if (paused || info.menu) return;
 
     const v = Math.abs(car.speed) / TOP, grounded = car.air < 0.1, slip = Math.abs(car.slip);
