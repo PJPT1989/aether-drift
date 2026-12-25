@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const FOG = new THREE.Color(0.030, 0.026, 0.066);
 export const uniforms = { uTime: { value: 0 } };
 
 export const HASH = /* glsl */`
@@ -87,17 +86,19 @@ export function facadeMaterial(tex, cells, isShop) {
   return m;
 }
 
-const SIMPLE = { facade_a: 1, facade_b: 1, shop: 1, paint: 1 };
+const SIMPLE = { facade_a: 1, facade_b: 1, shop: 1, paint: 1, leaf: 1 };
 
 /**
  * Turns the primitives of a Blender model into one geometry with few draw calls: walls and paint
  * keep their own material, everything else is folded into the shared one through vertex colours.
- * `tint` overrides colours by material name (a team's trim and glow).
+ * `tint` overrides colours by material name (a team's trim and glow). `node` may be a list, such
+ * as a tree and its foliage. A material called "<name>_d<k>" marks its vertices, in `uv`, for
+ * land tile k (see daylight.js).
  */
 export function fold(node, tint = {}) {
-  const parts = {};
-  node.updateWorldMatrix(true, true);
-  node.traverse((o) => {
+  const parts = {}, nodes = [node].flat();
+  for (const nd of nodes) nd.updateWorldMatrix(true, true);
+  for (const nd of nodes) nd.traverse((o) => {
     if (!o.isMesh) return;
     const m = o.material, name = m.name.replace(/\.\d+$/, '');
     const key = SIMPLE[name] ? name : 'misc';
@@ -106,14 +107,23 @@ export function fold(node, tint = {}) {
     const v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
     const glow = m.emissiveIntensity > 0 && (m.emissive.r + m.emissive.g + m.emissive.b) > 0;
     const c = tint[name] ? new THREE.Color(...tint[name]) : (glow ? m.emissive : m.color);
-    const ao = src.attributes.color;
+    const ao = src.attributes.color, tile = /_d(\d)$/.exec(name);
+    let leaf = null;
+    if (key === 'leaf') { src.computeBoundingSphere(); leaf = src.boundingSphere.clone().applyMatrix4(o.matrixWorld); }
     for (let i = 0; i < n; i++) {
       v.fromBufferAttribute(src.attributes.position, i).applyMatrix4(o.matrixWorld).toArray(pos, i * 3);
       v.fromBufferAttribute(src.attributes.normal, i).applyMatrix3(nm).normalize().toArray(nor, i * 3);
       const a = glow ? 1 : (ao ? Math.min(1, 0.12 + ao.getX(i) * 0.95) : 1);
       if (key === 'misc') { col[i * 3] = c.r * a; col[i * 3 + 1] = c.g * a; col[i * 3 + 2] = c.b * a; } else col.fill(a, i * 3, i * 3 + 3);
       pbr[i * 3] = m.roughness; pbr[i * 3 + 1] = m.metalness; pbr[i * 3 + 2] = glow ? m.emissiveIntensity * 0.45 : 0;
-      if (src.attributes.uv) { uv[i * 2] = src.attributes.uv.getX(i); uv[i * 2 + 1] = 1 - src.attributes.uv.getY(i); }   // glTF counts v downwards
+      if (leaf) {      // foliage is shaded as one soft ball, darker towards the middle
+        v.fromArray(pos, i * 3).sub(leaf.center);
+        v.y += leaf.radius * 0.35;
+        const d = Math.min(1, v.length() / leaf.radius);
+        col.fill(0.45 + 0.6 * d * d, i * 3, i * 3 + 3);
+        v.normalize().toArray(nor, i * 3);
+      }
+      if (tile) { uv[i * 2] = Number(tile[1]) + 1; uv[i * 2 + 1] = 0; } else if (src.attributes.uv) { uv[i * 2] = src.attributes.uv.getX(i); uv[i * 2 + 1] = 1 - src.attributes.uv.getY(i); }   // glTF counts v downwards
     }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
