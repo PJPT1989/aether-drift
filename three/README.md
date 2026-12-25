@@ -17,6 +17,16 @@ The finished assets are in `public/assets`. To make them again (needs `pip insta
 - `node tools/shots.mjs <dir> [names]` saves screenshots (street, drift, conduit, view, menu, ...).
   `SIZE` sets the size and `Q` the quality (0 low, 1 medium, 2 high).
 
+- `node tools/soundtest.mjs <dir> [track]` renders the sound of 45 seconds of racing on every track
+  to WAV files (a few seconds each) and checks that nothing is silent, clipped or missing.
+
+## Sound
+The recordings come from the Sonniss GameAudioGDC 2026 bundle: free to use inside games, not to be
+passed on as raw files, so the originals are not here. `python3 tools/gen_audio.py "<bundle folder>"
+[names]` cuts, layers and loops them into `public/assets/audio` and lists them in `src/sounds.json`.
+`src/audio.js` mixes them: `start()` on a click, `update(car, racing, paused, info)` every frame and
+`event(name, data)` for one-offs. A new sound needs an entry in `MAKE` and a use in `audio.js`.
+
 ## How it is put together
 | Path | What |
 | --- | --- |
