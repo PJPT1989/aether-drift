@@ -1,0 +1,96 @@
+{
+ "pad": 0.12,
+ "eng_low": {
+  "loop": 2.46034,
+  "hz": 24.5
+ },
+ "eng_mid": {
+  "loop": 2.81914,
+  "hz": 39.0
+ },
+ "eng_high": {
+  "loop": 1.13844,
+  "hz": 105.0
+ },
+ "skid": {
+  "loop": 5.0
+ },
+ "gravel": {
+  "loop": 5.0
+ },
+ "road": {
+  "loop": 7.5
+ },
+ "wind": {
+  "loop": 3.47825
+ },
+ "boost": {
+  "loop": 2.25002
+ },
+ "scrape": {
+  "loop": 1.4
+ },
+ "ignite": {},
+ "hit1": {},
+ "hit2": {},
+ "hit3": {},
+ "land": {},
+ "spin": {},
+ "pass": {},
+ "orb": {},
+ "click": {},
+ "back": {},
+ "count": {},
+ "go": {},
+ "lap": {},
+ "final": {},
+ "cheer": {},
+ "warn": {},
+ "bump": {},
+ "blast": {},
+ "geyser": {},
+ "log": {},
+ "bolt": {},
+ "thopters": {
+  "loop": 4.4
+ },
+ "steam": {
+  "loop": 3.25002
+ },
+ "harvester": {
+  "loop": 8.0
+ },
+ "storm": {
+  "loop": 6.72361
+ },
+ "scarabs": {
+  "loop": 1.3
+ },
+ "fireworks": {
+  "loop": 9.0
+ },
+ "arc": {
+  "loop": 5.5
+ },
+ "amb_city": {
+  "loop": 15.0
+ },
+ "amb_meadow": {
+  "loop": 15.0
+ },
+ "amb_water": {
+  "loop": 15.0
+ },
+ "amb_jungle": {
+  "loop": 15.0
+ },
+ "amb_desert": {
+  "loop": 15.0
+ },
+ "amb_factory": {
+  "loop": 13.0
+ },
+ "amb_conduit": {
+  "loop": 12.5
+ }
+}

@@ -172,3 +172,33 @@ threw the car 10-20 cm up again and again. Now the vertical speed comes from the
 bends down sharply enough (`Track.crest_at`). Checked with a temporary test that rammed a wall every
 six seconds over 5 km of Heart of Ghirapur: many hops before, none after; the sim test still counts 5-8
 lift-offs among the eight cars on most tracks.
+
+## 12. Trial in three.js and Blender (2026-12-24)
+> can we try to migrate my need for speed game in eshop to three.js/blender game..idea is to
+> increase visual quality
+
+Built as a trial next to the Godot game, in `three/`: the first track (same layout and driving
+numbers), eight cars, a full race with results. Cars (three bodies; the other five teams borrow one in
+their own colours) and the city are modelled and baked in Blender by script. New in the look: a wet
+street that mirrors the city and cars, lamp light on the road, lit rooms behind the windows, clear-coat paint,
+bloom and speed blur. The other five tracks, Grand Prix, multiplayer and world events are not in it.
+Checked: all eight AI cars finish a lap (223-230 s), a full race in headless Chromium without errors
+and no shaders built mid-race. The frame rate on a real graphics card was not measured.
+
+## 13. The whole game in three.js, with recorded sound (2026-12-25)
+> (chose "Move the whole game" when asked "Move the whole racing game to three.js and Blender?")
+
+> I also want to update my audio quality in the game, go inside folder [audio files] where you can find
+> various audio files/samples, find most appropriate ones for this game and use them to improve sound
+> quality
+
+The other five tracks, the five missing car bodies, Grand Prix, all twelve world events, the full menus
+and online rooms with bots now run in `three/`. The four day tracks got their own look: textured ground
+and roads, sun shadows, leafy trees, a river, stone and rock tunnels, all modelled or painted by script.
+Engines, tyres, places and events play recordings from Petr's sample folder. The Godot game stays live
+until Petr approves the swap. Checked: a full race on every track, a whole Grand Prix and an online race
+of two players in headless Chromium, without errors or shaders built mid-race. Not measured: the frame
+rate on a real graphics card.
+
+Petr approved the swap the same day ("Replace the live game"): the shop's Aether Drift page now starts the
+three.js version. The Godot build stays in the shop repository, unused.

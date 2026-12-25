@@ -106,6 +106,12 @@ view at up to 1080 lines with 2x anti-aliasing and glow, no shadows. **Low**: up
 anti-aliasing or glow, fewer props and particles. In the browser the game drops to Low by itself
 once if the first seconds of a race run under 24 fps and nobody chose a level.
 
+## The three.js version
+`three/` holds the whole game rebuilt in three.js with cars, city and countryside made in Blender and
+recorded sounds: the same tracks, teams, driving, Grand Prix, world events and multiplayer, with much
+richer graphics. Since 2026-12-25 it is the version in the shop; the Godot game here is the older one.
+`three/README.md` says how to build and test it.
+
 ## Files
 
 | Path | What |
