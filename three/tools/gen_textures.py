@@ -87,20 +87,14 @@ def plates(n=512):
 
 
 def track_data():
-    """Copies the first track's layout, hills and tunnels out of the Godot game."""
+    """Copies the six tracks (layout, hills, tunnels, colours, words) out of the Godot game."""
     src = open(os.path.join(os.path.dirname(ROOT), "scripts", "tracks.gd")).read()
-    out = {}
-    for key in ("layout", "heights", "indoor"):
-        i = src.index('"%s": [' % key) + len(key) + 4
-        depth, j = 0, i
-        while True:
-            depth += {"[": 1, "]": -1}.get(src[j], 0)
-            j += 1
-            if depth == 0:
-                break
-        out[key] = json.loads(re.sub(r"\s+", " ", src[i:j]))
-    with open(os.path.join(ROOT, "src", "track1.json"), "w") as f:
-        json.dump(out, f)
+    src = src[src.index("const LIST := [") + len("const LIST := "):]
+    src = re.sub(r"(?:Color|Vector3)\(([^)]*)\)", r"[\1]", src)
+    src = re.sub(r",(\s*[\]}])", r"\1", src)
+    out = json.JSONDecoder().raw_decode(src)[0]
+    with open(os.path.join(ROOT, "src", "tracks.json"), "w") as f:
+        json.dump(out, f, separators=(",", ":"))
 
 
 if __name__ == "__main__":

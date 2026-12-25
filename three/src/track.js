@@ -1,14 +1,25 @@
 // The racing line of a track and the questions cars ask about it every frame. A port of the
 // Godot game's scripts/track.gd, fed with the same layout, so a lap drives the same here.
-import data from './track1.json';
+import TRACKS from './tracks.json';
+
+export { TRACKS };
 
 export const SPACING = 2;
-export const HW = 7.5;             // half the road width
 export const CURB = 1.3;
-export const LIMIT = HW + CURB + 2;  // the rails
+
+/** Repeatable random numbers 0..1 (mulberry32). */
+export function rng(seed) {
+  let a = seed | 0;
+  return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
 
 export class Track {
-  constructor() {
+  constructor(index = 0) {
+    const data = this.def = TRACKS[index];
+    this.index = index;
+    this.hw = data.width / 2;           // half the road width
+    // how far from the centre the rails are (the desert has none, only soft sand and rocks)
+    this.limit = this.hw + CURB + (data.edge === 'none' ? 14 : data.edge === 'glowrail' ? (data.elevated ? 0.6 : 2) : 3.5);
     const dense = [[0, 0, 0]];
     let x = 0, z = 0, head = 0;
     for (const c of data.layout) {
@@ -89,10 +100,31 @@ export class Track {
         this.insideOf[i] = q;
       }
     });
+    this.placeOrbs();
+  }
+
+  /** Aether orbs in rows of four, the same for every player. */
+  placeOrbs() {
+    const r = rng(5 + this.index);
+    this.orbs = [];
+    for (let d = 180; d < this.length - 80; d += 220 + r() * 100) {
+      const lane = (r() * 1.2 - 0.6) * this.hw;
+      for (let c = 0; c < 4; c++) { const i = this.idxAt(d + c * 7); this.orbs.push({ i, ...this.at(i, lane, 1.1), t: 0 }); }
+    }
+  }
+
+  /** True when a car at `p` near sample `i` picks up an orb; it comes back after 8 seconds. */
+  collect(p, i) {
+    for (const o of this.orbs) {
+      const d = Math.abs(o.i - i);
+      if (o.t > 0 || (d > 4 && d < this.n - 4)) continue;
+      if ((p.x - o.x) ** 2 + (p.y + 1 - o.y) ** 2 + (p.z - o.z) ** 2 < 6) { o.t = 8; return true; }
+    }
+    return false;
   }
 
   heightAt(f) {
-    const keys = data.heights, m = keys.length;
+    const keys = this.def.heights, m = keys.length;
     for (let q = 0; q < m; q++) {
       const a = keys[q], b = keys[(q + 1) % m];
       const fb = b[0] + (q === m - 1 ? 1 : 0), ff = f >= a[0] ? f : f + 1;
@@ -165,6 +197,9 @@ export class Track {
   idxAt(d) { return Math.floor((((d % this.length) + this.length) % this.length) / this.length * this.n) % this.n; }
 
   isIndoor(i, margin = 0) { return this.indoor.some((s) => i >= s.i0 - margin && i <= s.i1 + margin); }
+
+  /** Lanes for the grid, left then right of the centre line. */
+  gridLat(k) { return this.hw * 0.42 * (k % 2 ? 1 : -1); }
 
   yawAt(i) { return Math.atan2(-this.T[i * 3], -this.T[i * 3 + 2]); }
 }
